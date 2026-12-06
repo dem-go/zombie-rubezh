@@ -58,6 +58,11 @@
   .stat-label { font-size: 10px; letter-spacing: 3px; color: var(--muted); }
   .stat-value { font-size: 30px; font-weight: 800; line-height: 1.05; color: var(--ink); }
   .hud-tr .stat:nth-child(1) .stat-value { color: var(--accent); }
+  .wave-left {
+    font-size: 10px; letter-spacing: 1px; color: #c5a878; margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .wave-left.done { color: var(--teal); }
   .weather-tag {
     margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: 2px;
     color: #93a8b8; border: 1px solid rgba(147, 168, 184, .35);
@@ -351,7 +356,7 @@
     <div class="coins"><span class="coin-icon">◉</span><span id="coinCount">0</span></div>
   </div>
   <div class="hud-tr">
-    <div class="stat"><span class="stat-label">ВОЛНА</span><span id="waveNum" class="stat-value">1</span></div>
+    <div class="stat"><span class="stat-label">ВОЛНА</span><span id="waveNum" class="stat-value">1</span><span id="waveLeft" class="wave-left">осталось 0</span></div>
     <div class="stat"><span class="stat-label">ТРОФЕИ</span><span id="killNum" class="stat-value">0</span></div>
     <div class="stat"><span class="stat-label">ЗОНА</span><span id="mapTag" class="zone-tag">ЛЕС</span></div>
     <div class="stat"><span class="stat-label">НЕБО</span><span id="weatherTag" class="weather-tag">ЯСНО</span></div>
@@ -643,7 +648,7 @@ const SHOP_UPGRADES = [
 // ---------------------------------------------------------- dom
 const ui = {
   hearts: $('hearts'), shieldWrap: $('shieldWrap'), shieldBar: $('shieldBar'),
-  coins: $('coinCount'), wave: $('waveNum'), kills: $('killNum'),
+  coins: $('coinCount'), wave: $('waveNum'), waveLeft: $('waveLeft'), kills: $('killNum'),
   weaponName: $('weaponName'), weaponStats: $('weaponStats'),
   ammoNow: $('ammoNow'), ammoReserve: $('ammoReserve'), ammoBox: $('ammoBox'),
   reloadWrap: $('reloadWrap'), reloadBar: $('reloadBar'),
@@ -2455,18 +2460,29 @@ for (const w of WEAPONS) {
   viewGuns[w.id] = m;
 }
 
-const skinMat = material(0x3a3128);
-const sleeveMat = material(0x38412f);
-function makeHand(x, y, z, foreRot) {
+const skinMat = material(0x6b5342);
+const sleeveMat = material(0x2f3529);
+function makeArm(x, y, z, tilt, sleeveX, sleeveY, sleeveZ) {
+  const arm = new THREE.Group();
   const hand = new THREE.Mesh(GEO.box, skinMat);
-  hand.scale.set(0.05, 0.042, 0.062);
-  hand.position.set(x, y, z);
-  hand.rotation.x = foreRot || 0;
-  viewModel.add(hand);
-  return hand;
+  hand.scale.set(0.055, 0.05, 0.075);
+  hand.rotation.x = tilt;
+  arm.add(hand);
+  const sleeve = new THREE.Mesh(GEO.box, sleeveMat);
+  sleeve.scale.set(0.062, 0.062, 0.2);
+  sleeve.position.set(sleeveX, sleeveY, sleeveZ);
+  sleeve.rotation.x = tilt;
+  arm.add(sleeve);
+  const cuff = new THREE.Mesh(GEO.box, material(0x454b38));
+  cuff.scale.set(0.072, 0.07, 0.045);
+  cuff.position.set(sleeveX * 0.35, sleeveY * 0.25, 0.04);
+  arm.add(cuff);
+  arm.position.set(x, y, z);
+  viewModel.add(arm);
+  return arm;
 }
-makeHand(0.003, -0.056, -0.079, 0.2).visible = false;
-makeHand(-0.005, -0.031, -0.235, -0.05).visible = false;
+makeArm(0.012, -0.155, 0.035, -0.3, 0.012, -0.05, 0.12);
+makeArm(-0.006, -0.118, -0.2, 0.18, 0.015, -0.045, 0.11);
 
 // ---------------------------------------------------------- player
 const player = {
@@ -2499,6 +2515,7 @@ function aimDir() {
 }
 
 // ---------------------------------------------------------- zombie models
+const FLASH_RED = new THREE.Color(0xff2a1a);
 const Z_STYLE = {
   walker:  { skin: 0x6f7f56, cloth: 0x3a4032, pants: 0x2c3129, eye: 0xc8ff72, eyeI: 0.7 },
   runner:  { skin: 0x8a9a62, cloth: 0x4a3a2c, pants: 0x322a22, eye: 0xffc266, eyeI: 0.9 },
@@ -2771,7 +2788,22 @@ function spawnZombie(type, x, z, wave) {
   const model = buildZombieModel(type);
   model.position.set(x, 0, z);
   world.add(model);
-  const diff = Math.max(1, wave);
+  // у каждой твари свои копии материалов, чтобы вспышка от попадания не красила остальных
+  const flashMats = [];
+  const seenMats = new Map();
+  model.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.emissive) return;
+    let m = seenMats.get(o.material);
+    if (!m) {
+      m = o.material.clone();
+      m.userData.baseEmissive = m.emissive.clone();
+      m.userData.baseIntensity = m.emissiveIntensity;
+      seenMats.set(o.material, m);
+      flashMats.push(m);
+    }
+    o.material = m;
+  });
+  const diff = Math.max(1, Number(wave) || state.wave || 1);
   const isCity = state.map === 'city';
   const base = {
     walker:  { hp: 46, speed: 1.6, dmg: 1, coins: 5 },
@@ -2793,7 +2825,7 @@ function spawnZombie(type, x, z, wave) {
     speed: base.speed * (1 + Math.min(0.55, (diff - 1) * 0.018)) * (isCity ? 1.06 : 1),
     dmg: base.dmg, coins: Math.round(base.coins * (isCity ? 1.3 : 1)),
     radius: type === 'boss2' ? 1.5 : type === 'boss' ? 1.35 : type === 'brute' ? 0.75 : type === 'bloater' ? 0.8 : type === 'dog' ? 0.55 : 0.48,
-    attackCd: 0, hitFlash: 0, dead: false, walk: rand(0, TAU),
+    attackCd: 0, hitFlash: 0, flashOn: false, flashMats, dead: false, walk: rand(0, TAU),
     radiusBody: model.userData.bodyR, radiusHead: model.userData.headR,
     headY: model.userData.headY, bodyY: model.userData.bodyY,
   };
@@ -3334,12 +3366,19 @@ function spawnWeaponPickup(id, x, z) {
   gun.position.y = 0.16;
   gun.scale.setScalar(1.35);
   g.add(gun);
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(0.46, 0.7, 26),
+    new THREE.MeshBasicMaterial({ color: 0x9dffb4, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })
+  );
+  halo.rotation.x = -Math.PI / 2;
+  halo.position.y = 0.035;
+  g.add(halo);
   const label = makeLabel(WEAPON_BY_ID(id).name, '#b8ff5c');
   label.position.set(0, 0.95, 0);
   g.add(label);
   g.position.set(x, 0, z);
   scene.add(g);
-  pickups.push({ obj: g, kind: 'weapon', weapon: id, born: nowMs(), baseY: 0 });
+  pickups.push({ obj: g, kind: 'weapon', weapon: id, born: nowMs(), baseY: 0, halo });
 }
 
 function updatePickups(dt) {
@@ -3347,6 +3386,14 @@ function updatePickups(dt) {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
     p.obj.children.forEach((ch) => { if (ch.isSprite) ch.position.y = 0.9 + Math.sin((t - p.born) / 380) * 0.07; });
+    if (p.kind === 'weapon') {
+      p.obj.rotation.y += dt * 0.9;
+      if (p.halo) {
+        const pulse = 1 + Math.sin((t - p.born) / 300) * 0.07;
+        p.halo.scale.setScalar(pulse);
+        p.halo.material.opacity = 0.24 + Math.sin((t - p.born) / 300) * 0.08;
+      }
+    }
     const d = Math.hypot(p.obj.position.x - player.pos.x, p.obj.position.z - player.pos.z);
     if (t - p.born < 400) continue;
     if (p.kind === 'weapon' && d < 1.5) {
@@ -3437,6 +3484,19 @@ function updateHUD() {
   }
   ui.coins.textContent = state.coins;
   ui.wave.textContent = Math.max(1, state.wave);
+  if (ui.waveLeft) {
+    const alive = (state.spawnQueue ? state.spawnQueue.length : 0) + zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+    if (state.phase === 'combat') {
+      ui.waveLeft.textContent = 'осталось ' + alive;
+      ui.waveLeft.classList.toggle('done', alive === 0);
+    } else if (state.phase === 'shop') {
+      ui.waveLeft.textContent = 'зачищено';
+      ui.waveLeft.classList.add('done');
+    } else {
+      ui.waveLeft.textContent = 'осталось ' + alive;
+      ui.waveLeft.classList.remove('done');
+    }
+  }
   ui.kills.textContent = state.kills;
   if (ui.mapTag) {
     const city = state.map === 'city';
@@ -3568,6 +3628,7 @@ function spawnTick() {
   spawnZombie(type, p.x, p.z, state.wave);
   state.spawnLeft = state.spawnQueue.length;
   state.spawnAt = t + rand(340, 1000) * Math.max(0.45, 1 - state.wave * 0.02);
+  updateHUD();
 }
 
 function waveCleared() {
@@ -3591,6 +3652,29 @@ function updateZombies(dt) {
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i];
     if (z.dead) continue;
+
+    // вспышка от попадания: красный нагрев на 0.12 с
+    if (z.hitFlash > 0 || z.flashOn) {
+      z.hitFlash = Math.max(0, z.hitFlash - dt);
+      const k = Math.min(1, z.hitFlash / 0.12);
+      z.flashOn = true;
+      if (z.flashMats) {
+        for (const m of z.flashMats) {
+          m.emissive.copy(m.userData.baseEmissive).lerp(FLASH_RED, k * 0.8);
+          m.emissiveIntensity = Math.max(m.userData.baseIntensity, k * 1.15);
+        }
+      }
+      if (z.hitFlash <= 0) {
+        z.flashOn = false;
+        if (z.flashMats) {
+          for (const m of z.flashMats) {
+            m.emissive.copy(m.userData.baseEmissive);
+            m.emissiveIntensity = m.userData.baseIntensity;
+          }
+        }
+      }
+    }
+
     const pos = z.obj.position;
     const dx = player.pos.x - pos.x;
     const dz = player.pos.z - pos.z;
@@ -3912,6 +3996,7 @@ function renderShop() {
 function openShop(bonus) {
   hide(ui.crosshair);
   ui.crosshair.classList.remove('on');
+  updateHUD();
   show(ui.shop);
   renderShop();
   if (bonus) toast('Награда за волну: +' + bonus + ' ◉');
