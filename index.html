@@ -3483,21 +3483,36 @@ function buildZombieModel(type) {
   const brute = type === 'brute';
   const bulk = brute ? 1.25 : boss2 ? 1.72 : boss ? 1.6 : type === 'soldier' ? 1.06 : 1;
 
-  // --- тело: округлые объёмы вместо коробок ---
-  sph(g, pants, 0.27 * bulk, 0.19 * bulk, 0.2 * bulk, 0, 0.94 * bulk, 0);
-  sph(g, cloth, 0.27 * bulk, 0.24 * bulk, 0.2 * bulk, 0, 1.1 * bulk, 0);
-  sph(g, cloth, 0.32 * bulk, 0.24 * bulk, 0.22 * bulk, 0, 1.31 * bulk, 0);
+  // --- тело: сужающийся торс, а не «снеговик» ---
+  const shirtDark = material(new THREE.Color(st.cloth).multiplyScalar(0.72).getHex());
+  box(g, pants, 0.4 * bulk, 0.27 * bulk, 0.26 * bulk, 0, 0.95 * bulk, 0);
+  box(g, cloth, 0.44 * bulk, 0.33 * bulk, 0.27 * bulk, 0, 1.13 * bulk, 0);
+  const chest = new THREE.Mesh(GEO.bevelSoft, cloth);
+  chest.scale.set(0.51 * bulk, 0.37 * bulk, 0.3 * bulk);
+  chest.position.set(0, 1.35 * bulk, 0);
+  chest.castShadow = true;
+  g.add(chest);
+  // дельтовидные «плечи» и трапеции
   for (const sx of [-1, 1]) {
-    sph(g, cloth, 0.12 * bulk, 0.12 * bulk, 0.13 * bulk, sx * 0.3 * bulk, 1.38 * bulk, 0);
+    sph(g, cloth, 0.145 * bulk, 0.13 * bulk, 0.14 * bulk, sx * 0.255 * bulk, 1.43 * bulk, 0);
+    sph(g, shirtDark, 0.14 * bulk, 0.07 * bulk, 0.12 * bulk, sx * 0.14 * bulk, 1.5 * bulk, -0.02);
   }
-  down(g, skin, 0.07 * bulk, 0.14 * bulk, 0, 1.5 * bulk, 0);
-  // ремень
-  sph(g, darkMat, 0.27 * bulk, 0.04 * bulk, 0.2 * bulk, 0, 1.02 * bulk, 0);
+  down(g, skin, 0.072 * bulk, 0.16 * bulk, 0, 1.54 * bulk, 0);
+  // воротник
+  sph(g, shirtDark, 0.155 * bulk, 0.06 * bulk, 0.15 * bulk, 0, 1.51 * bulk, 0);
+  // ремень с пряжкой
+  box(g, darkMat, 0.44 * bulk, 0.075 * bulk, 0.28 * bulk, 0, 1.0 * bulk, 0);
+  box(g, material(0x8a7c50), 0.1 * bulk, 0.07 * bulk, 0.03 * bulk, 0, 1.0 * bulk, 0.145 * bulk, 0, 0, 0);
+  // лямка через грудь
+  box(g, shirtDark, 0.085 * bulk, 0.52 * bulk, 0.02 * bulk, -0.07 * bulk, 1.28 * bulk, 0.15 * bulk, 0, 0, 0.36);
+  // рана на груди
+  sph(g, woundMat, 0.11 * bulk, 0.09 * bulk, 0.04 * bulk, 0.11 * bulk, 1.3 * bulk, 0.155 * bulk);
+  sph(g, fleshMat, 0.06 * bulk, 0.05 * bulk, 0.03 * bulk, 0.11 * bulk, 1.29 * bulk, 0.175 * bulk);
   // рваные лоскуты одежды
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 5; i++) {
     const a = rand(0, TAU);
-    box(g, cloth, 0.09 * bulk, 0.12 * bulk, 0.02 * bulk,
-      Math.cos(a) * 0.28 * bulk, (0.86 + rand(0, 0.3)) * bulk, Math.sin(a) * 0.19 * bulk,
+    box(g, cloth, 0.1 * bulk, rand(0.1, 0.16) * bulk, 0.02 * bulk,
+      Math.cos(a) * 0.25 * bulk, (0.82 + rand(0, 0.18)) * bulk, Math.sin(a) * 0.18 * bulk,
       rand(-0.2, 0.2), a, rand(-0.2, 0.2));
   }
 
@@ -3526,9 +3541,10 @@ function buildZombieModel(type) {
     // шлем и бронежилет
     sph(head, material(0x2f3d32), 0.168 * bulk, 0.11 * bulk, 0.168 * bulk, 0, 0.09 * bulk, -0.005);
     box(head, material(0x24312a), 0.2 * bulk, 0.03 * bulk, 0.03 * bulk, 0, 0.08 * bulk, 0.15 * bulk);
-    sph(g, material(0x26362a), 0.37 * bulk, 0.3 * bulk, 0.26 * bulk, 0, 1.3 * bulk, 0);
+    box(g, material(0x26362a), 0.55 * bulk, 0.44 * bulk, 0.34 * bulk, 0, 1.34 * bulk, 0.005);
+    box(g, material(0x1d2a20), 0.2 * bulk, 0.1 * bulk, 0.03 * bulk, 0, 1.46 * bulk, 0.18 * bulk);
     for (let i = 0; i < 3; i++) {
-      box(g, material(0x1d2a20), 0.1 * bulk, 0.09 * bulk, 0.05 * bulk, (i - 1) * 0.14 * bulk, 1.22 * bulk, 0.22 * bulk);
+      box(g, material(0x1d2a20), 0.1 * bulk, 0.09 * bulk, 0.05 * bulk, (i - 1) * 0.14 * bulk, 1.22 * bulk, 0.19 * bulk);
     }
   }
   if (boss) {
@@ -3556,7 +3572,7 @@ function buildZombieModel(type) {
     }
     for (let i = 0; i < 4; i++) {
       const rib = new THREE.Mesh(GEO.torus, boneMat);
-      rib.scale.set(0.42 * bulk, 0.42 * bulk, 0.42 * bulk);
+      rib.scale.set(0.58 * bulk, 0.58 * bulk, 0.58 * bulk);
       rib.position.set(0, (0.98 + i * 0.1) * bulk, 0.1 * bulk);
       rib.rotation.x = Math.PI / 2;
       g.add(rib);
@@ -3572,17 +3588,28 @@ function buildZombieModel(type) {
   // --- руки вперёд ---
   for (const sx of [-1, 1]) {
     const arm = new THREE.Group();
-    arm.position.set(sx * 0.31 * bulk, 1.38 * bulk, 0);
+    arm.position.set(sx * 0.3 * bulk, 1.4 * bulk, 0);
     g.add(arm);
-    sph(arm, cloth, 0.115 * bulk, 0.115 * bulk, 0.13 * bulk, 0, 0, 0.03);
-    fwd(arm, cloth, 0.075 * bulk, 0.26 * bulk, 0, -0.01 * bulk, 0.18 * bulk);
-    sph(arm, skin, 0.075 * bulk, 0.075 * bulk, 0.075 * bulk, 0, -0.01 * bulk, 0.33 * bulk);
-    fwd(arm, skin, 0.062 * bulk, 0.24 * bulk, 0, -0.012 * bulk, 0.45 * bulk);
-    sph(arm, skin, 0.068 * bulk, 0.045 * bulk, 0.09 * bulk, 0, -0.015 * bulk, 0.59 * bulk);
+    // плечо и рукав
+    sph(arm, cloth, 0.125 * bulk, 0.12 * bulk, 0.13 * bulk, 0, 0, 0.02);
+    fwd(arm, cloth, 0.078 * bulk, 0.26 * bulk, 0, -0.01 * bulk, 0.18 * bulk);
+    // манжета рукава
+    const cuff = fwd(arm, shirtDark, 0.082 * bulk, 0.045 * bulk, 0, -0.011 * bulk, 0.305 * bulk);
+    // локоть и предплечье
+    sph(arm, skin, 0.07 * bulk, 0.07 * bulk, 0.07 * bulk, 0, -0.01 * bulk, 0.34 * bulk);
+    fwd(arm, skin, 0.062 * bulk, 0.22 * bulk, 0, -0.012 * bulk, 0.45 * bulk);
+    fwd(arm, skin, 0.055 * bulk, 0.05 * bulk, 0, -0.014 * bulk, 0.56 * bulk);
+    // ладонь и пальцы
+    box(arm, skin, 0.105 * bulk, 0.055 * bulk, 0.11 * bulk, 0, -0.016 * bulk, 0.61 * bulk, 0, 0, 0);
     for (let f = 0; f < 4; f++) {
-      fwd(arm, skin, 0.012 * bulk, 0.09 * bulk, (f - 1.5) * 0.028 * bulk, -0.02 * bulk, 0.66 * bulk);
+      const fg = box(arm, skin, 0.018 * bulk, 0.026 * bulk, 0.085 * bulk,
+        (f - 1.5) * 0.026 * bulk, -0.022 * bulk, 0.68 * bulk, 0, 0, rand(-0.15, 0.15));
+      sph(arm, boneDark, 0.009 * bulk, 0.009 * bulk, 0.009 * bulk, (f - 1.5) * 0.026 * bulk, -0.03 * bulk, 0.722 * bulk);
     }
-    box(arm, cloth, 0.11 * bulk, 0.02 * bulk, 0.08 * bulk, 0, 0.05 * bulk, 0.2 * bulk, 0.35);
+    // большой палец
+    box(arm, skin, 0.03 * bulk, 0.03 * bulk, 0.06 * bulk, sx * 0.062 * bulk, -0.02 * bulk, 0.62 * bulk, 0, sx * 0.5, 0);
+    // рваный край рукава
+    box(arm, cloth, 0.115 * bulk, 0.02 * bulk, 0.07 * bulk, 0, 0.05 * bulk, 0.2 * bulk, 0.35, 0, 0);
     parts.arms.push(arm);
   }
 
@@ -3591,10 +3618,17 @@ function buildZombieModel(type) {
     const leg = new THREE.Group();
     leg.position.set(sx * 0.15 * bulk, 0.9 * bulk, 0);
     g.add(leg);
-    down(leg, pants, 0.105 * bulk, 0.42 * bulk, 0, -0.21 * bulk, 0);
+    down(leg, pants, 0.112 * bulk, 0.42 * bulk, 0, -0.21 * bulk, 0);
     sph(leg, pants, 0.1 * bulk, 0.1 * bulk, 0.1 * bulk, 0, -0.44 * bulk, 0);
-    down(leg, pants, 0.075 * bulk, 0.38 * bulk, 0, -0.64 * bulk, 0);
-    box(leg, darkMat, 0.13 * bulk, 0.1 * bulk, 0.27 * bulk, 0, -0.86 * bulk, 0.05 * bulk);
+    // наколенник и голень
+    sph(leg, shirtDark, 0.085 * bulk, 0.075 * bulk, 0.085 * bulk, 0, -0.45 * bulk, 0.06 * bulk);
+    down(leg, pants, 0.08 * bulk, 0.38 * bulk, 0, -0.64 * bulk, 0);
+    // рваный край штанины
+    sph(leg, pants, 0.085 * bulk, 0.03 * bulk, 0.08 * bulk, 0, -0.82 * bulk, 0);
+    // ботинок
+    box(leg, darkMat, 0.145 * bulk, 0.115 * bulk, 0.28 * bulk, 0, -0.87 * bulk, 0.05 * bulk);
+    box(leg, material(0x14140f), 0.155 * bulk, 0.035 * bulk, 0.3 * bulk, 0, -0.925 * bulk, 0.05 * bulk);
+    box(leg, material(0x2a2a24), 0.135 * bulk, 0.06 * bulk, 0.07 * bulk, 0, -0.9 * bulk, 0.19 * bulk);
     parts.legs.push(leg);
   }
 
